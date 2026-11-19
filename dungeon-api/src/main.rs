@@ -11,6 +11,11 @@ use axum::extract::Request;
 use clap::Parser;
 use tokio::net::TcpListener;
 
+// The allocator of musl is slow with many threads, which the static Docker build uses
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[derive(Parser, Debug)]
 #[command(about = "Web API that generates dungeon floors as json.")]
 struct Args {
