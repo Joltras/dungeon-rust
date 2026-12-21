@@ -21,6 +21,13 @@ use crate::utils::util_functions::{
     add_direction_to_coordinates, calculate_distance, calculate_room_amount, is_next_to, place_room,
 };
 
+/// Creates a random seed of 32 hex characters, like `secrets.token_hex(16)` in Python.
+pub fn random_seed() -> String {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).expect("the operating system provides random numbers");
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// Rooms that were dead ends of the floor plan, the teleport room replaces a boss room.
 const END_ROOM_TYPES: [RoomType; 5] = [
     RoomType::DeadEnd,
@@ -475,6 +482,14 @@ mod tests {
             assert_eq!(count(&floor, RoomType::Secret), 1);
             assert_eq!(floor.floor_id(), Some(stage_id));
         }
+    }
+
+    #[test]
+    fn random_seeds_are_hex_and_differ() {
+        let seed = random_seed();
+        assert_eq!(seed.len(), 32);
+        assert!(seed.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(seed, random_seed());
     }
 
     #[test]

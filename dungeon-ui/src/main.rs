@@ -37,7 +37,7 @@ fn main() -> eframe::Result {
     let seed = args
         .seed
         .filter(|seed| !seed.is_empty())
-        .unwrap_or_else(app::random_seed);
+        .unwrap_or_else(dungeon_generator::random_seed);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(TITLE)
