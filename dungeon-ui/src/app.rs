@@ -24,6 +24,8 @@ pub const TITLE: &str = "Floor Generator";
 /// Highest floor id that can be entered in the floor field
 pub const MAX_FLOOR_ID: u32 = 99;
 const NEXT_SEED_ID: &str = "next_seed";
+/// How long a notice stays in the status bar, in seconds
+const NOTICE_SECONDS: f64 = 3.0;
 
 /// Something the user wants to do, from a shortcut, the menu or a button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +89,13 @@ impl Dialog {
     }
 }
 
+/// Short message in the status bar that disappears on its own.
+#[derive(Debug, Clone, PartialEq)]
+struct Notice {
+    text: String,
+    until: f64,
+}
+
 pub struct DungeonApp {
     history: History,
     /// Step by step drawing of the newest floor, `None` when it is fully drawn
@@ -96,6 +105,7 @@ pub struct DungeonApp {
     dark: bool,
     show_legend: bool,
     dialog: Option<Dialog>,
+    notice: Option<Notice>,
     quitting: bool,
     /// Folder for generated floors until they are saved somewhere else
     output_folder: PathBuf,
@@ -127,6 +137,7 @@ impl DungeonApp {
             dark: false,
             show_legend: true,
             dialog: None,
+            notice: None,
             quitting: false,
             output_folder,
             files,
@@ -191,10 +202,10 @@ impl DungeonApp {
                 if !entry.has_file && entry.file.exists() {
                     self.dialog = Some(Dialog::Overwrite(entry.file.clone()));
                 } else {
-                    self.save(entry.file.clone());
+                    self.save(entry.file.clone(), now);
                 }
             }
-            Action::SaveAs => self.save_as(window),
+            Action::SaveAs => self.save_as(window, now),
             Action::ToggleTheme => {
                 self.dark = !self.dark;
                 self.apply_theme(ctx);
@@ -219,7 +230,7 @@ impl DungeonApp {
         }
     }
 
-    fn save_as(&mut self, window: &eframe::Frame) {
+    fn save_as(&mut self, window: &eframe::Frame, now: f64) {
         let name = display_name(&self.history.current().file);
         let Some(picked) = self.files.pick_save(window, &self.current_folder(), &name) else {
             return;
@@ -229,24 +240,29 @@ impl DungeonApp {
         if path != picked && path.exists() {
             self.dialog = Some(Dialog::Overwrite(path));
         } else {
-            self.save(path);
+            self.save(path, now);
         }
     }
 
     /// Saves the shown floor to the file, which becomes the file of the floor.
-    fn save(&mut self, path: PathBuf) {
+    /// Errors are shown in a dialog, a successful save only in the status bar.
+    fn save(&mut self, path: PathBuf, now: f64) {
         let entry = self.history.current_mut();
-        self.dialog = Some(match write_floor(&entry.floor, &path) {
+        match write_floor(&entry.floor, &path) {
             Ok(()) => {
+                self.dialog = None;
+                self.notice = Some(Notice {
+                    text: format!("Saved {}", display_name(&path)),
+                    until: now + NOTICE_SECONDS,
+                });
                 entry.file = path;
                 entry.has_file = true;
-                Dialog::message("Save", "File saved successfully!")
             }
             Err(error) => {
                 let message = format!("{} could not be saved.\n{error}", display_name(&path));
-                Dialog::message("Could not save file", message)
+                self.dialog = Some(Dialog::message("Could not save file", message));
             }
-        });
+        }
     }
 
     fn shortcuts(&self, ctx: &Context) -> Vec<Action> {
@@ -343,6 +359,11 @@ impl DungeonApp {
             ui.label(RichText::new(format!("·  Seed {seed}  ·  Floor {floor_id}  ·")).color(muted));
             ui.label(RichText::new(self.history.position_text()).color(muted))
                 .on_hover_text("Position in the history of generated floors");
+            if let Some(notice) = &self.notice {
+                ui.add_space(10.0);
+                let text = format!("✔ {}", notice.text);
+                ui.label(RichText::new(text).strong().color(self.palette().success));
+            }
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let enter = |ui: &Ui| ui.input(|i| i.key_pressed(Key::Enter));
@@ -424,7 +445,7 @@ impl DungeonApp {
                 }
                 .show(ctx, id, palette, dark);
                 match answer {
-                    Some(Answer::Confirm) => self.save(path),
+                    Some(Answer::Confirm) => self.save(path, ctx.input(|i| i.time)),
                     Some(Answer::Cancel) => self.dialog = None,
                     None => {}
                 }
@@ -460,6 +481,13 @@ impl eframe::App for DungeonApp {
         {
             self.reveal = None;
         }
+        if self
+            .notice
+            .as_ref()
+            .is_some_and(|notice| now >= notice.until)
+        {
+            self.notice = None;
+        }
 
         let mut actions = self.shortcuts(&ctx);
         Panel::top("menu_bar").show(ui, |ui| self.menu_bar(ui, &mut actions));
@@ -491,6 +519,9 @@ impl eframe::App for DungeonApp {
         }
         if let Some(reveal) = &self.reveal {
             ctx.request_repaint_after(Duration::from_secs_f64(reveal.time_to_next_step(now)));
+        }
+        if let Some(notice) = &self.notice {
+            ctx.request_repaint_after(Duration::from_secs_f64((notice.until - now).max(0.0)));
         }
     }
 }
@@ -563,6 +594,14 @@ mod tests {
 
     fn dialog(harness: &Harness<'_, DungeonApp>) -> Option<Dialog> {
         harness.state().dialog.clone()
+    }
+
+    fn notice(harness: &Harness<'_, DungeonApp>) -> Option<String> {
+        harness
+            .state()
+            .notice
+            .as_ref()
+            .map(|notice| notice.text.clone())
     }
 
     fn press(harness: &mut Harness<'_, DungeonApp>, key: Key) {
@@ -781,12 +820,8 @@ mod tests {
         let (mut harness, files) = harness();
         let path = files.path("generation/floor.json");
         shortcut(&mut harness, Modifiers::COMMAND, Key::S);
-        assert_eq!(
-            dialog(&harness),
-            Some(Dialog::message("Save", "File saved successfully!"))
-        );
-        press(&mut harness, Key::Enter);
         assert_eq!(dialog(&harness), None);
+        assert_eq!(notice(&harness).as_deref(), Some("Saved floor.json"));
         let first = read_floor(&path).unwrap();
         assert_eq!(first.seed(), "abc");
 
@@ -802,13 +837,24 @@ mod tests {
         let seed = harness.state().history.current().floor.seed().to_owned();
         assert_eq!(read_floor(&path).unwrap().seed(), seed);
 
+        assert_eq!(dialog(&harness), None);
+
         // Once saved, the file belongs to the floor and is saved without asking
-        press(&mut harness, Key::Enter);
         shortcut(&mut harness, Modifiers::COMMAND, Key::S);
-        assert_eq!(
-            dialog(&harness),
-            Some(Dialog::message("Save", "File saved successfully!"))
-        );
+        assert_eq!(dialog(&harness), None);
+    }
+
+    #[test]
+    fn the_save_notice_disappears_after_a_few_seconds() {
+        let (mut harness, _) = harness();
+        shortcut(&mut harness, Modifiers::COMMAND, Key::S);
+        assert!(notice(&harness).is_some());
+        harness.get_by_label("✔ Saved floor.json");
+        // Each step advances the time by a quarter second
+        for _ in 0..(NOTICE_SECONDS * 4.0) as usize + 1 {
+            harness.step();
+        }
+        assert_eq!(notice(&harness), None);
     }
 
     #[test]

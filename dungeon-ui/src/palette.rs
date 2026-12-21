@@ -13,6 +13,8 @@ pub struct Palette {
     pub teleport_link: Color32,
     pub text: Color32,
     pub muted_text: Color32,
+    /// Text of messages about something that worked, readable on `window`
+    pub success: Color32,
     pub entry: Color32,
     /// Room colors in the order of [`RoomType::ALL`]
     rooms: [Color32; 9],
@@ -31,6 +33,7 @@ pub const LIGHT: Palette = Palette {
     teleport_link: hex(0x8e6bb8),
     text: hex(0x2e3440),
     muted_text: hex(0x5e6779),
+    success: hex(0x2f6b2a),
     entry: hex(0xffffff),
     rooms: [
         hex(0xcdd5e1),
@@ -54,6 +57,7 @@ pub const DARK: Palette = Palette {
     teleport_link: hex(0xb28fd8),
     text: hex(0xe5e9f0),
     muted_text: hex(0xa3abb9),
+    success: hex(0x92c47f),
     entry: hex(0x2e3440),
     rooms: [
         hex(0x4c5669),
