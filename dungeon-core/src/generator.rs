@@ -12,7 +12,7 @@ use crate::utils::Position;
 use crate::utils::constants::{
     BIG_BOSS_ROOM_CHANCE, BOSS_ROOM_CANDIDATES, FLOOR_HEIGHT, FLOOR_WIDTH, LONG_BOSS_ROOM_CHANCE,
     MAX_GENERATION_ATTEMPTS, MAX_START_ROOM_RESEEDS, REQUIRED_DEAD_ENDS, SECRET_ROOM_ATTEMPTS,
-    SECRET_ROOM_SEARCH, START_ROOM_POSITION, START_ROOM_RESEED_MIN_ROOMS,
+    SECRET_ROOM_MIN_NEIGHBOURS, START_ROOM_POSITION, START_ROOM_RESEED_MIN_ROOMS,
 };
 use crate::utils::direction::Direction;
 use crate::utils::python_random::PyRandom;
@@ -64,20 +64,6 @@ impl Generator {
         PyRandom::from_seed(&format!("{seed}/{stage_id}"))
     }
 
-    pub fn seed(&self) -> &str {
-        &self.seed
-    }
-
-    pub fn stage_id(&self) -> u32 {
-        self.stage_id
-    }
-
-    /// Sets the floor id for the next generation. Like in Python, the random numbers
-    /// are not seeded again, use [`Generator::generate_with_seed`] for that.
-    pub fn set_stage_id(&mut self, stage_id: u32) {
-        self.stage_id = stage_id;
-    }
-
     /// The last generated floor.
     pub fn floor(&self) -> &Floor {
         &self.floor
@@ -85,13 +71,6 @@ impl Generator {
 
     pub fn into_floor(self) -> Floor {
         self.floor
-    }
-
-    /// Generates a floor with a new seed.
-    pub fn generate_with_seed(&mut self, seed: impl Into<String>) -> &Floor {
-        self.seed = seed.into();
-        self.random = Self::seeded_random(&self.seed, self.stage_id);
-        self.generate()
     }
 
     /// Generates the rooms for the floor.
@@ -413,13 +392,13 @@ impl Generator {
     /// After some attempts the criteria are loosened, so a secret room is always
     /// placed if there is any empty cell next to a room that is not the boss room.
     fn place_secret_room(&mut self) {
-        for (min_neighbours, avoid_end_rooms) in SECRET_ROOM_SEARCH {
+        for min_neighbours in SECRET_ROOM_MIN_NEIGHBOURS {
             for _ in 0..SECRET_ROOM_ATTEMPTS {
                 let cell = (
                     self.random.randint(0, FLOOR_WIDTH - 1),
                     self.random.randint(0, FLOOR_HEIGHT - 1),
                 );
-                if self.fits_secret_room(cell, min_neighbours as usize, avoid_end_rooms) {
+                if self.fits_secret_room(cell, min_neighbours, true) {
                     self.floor.add_room(cell.0, cell.1, RoomType::Secret);
                     return;
                 }

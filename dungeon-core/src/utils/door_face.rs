@@ -21,15 +21,6 @@ impl DoorFace {
         DoorFace::West,
     ];
 
-    pub fn values() -> [i8; 4] {
-        [
-            DoorFace::Top as i8,
-            DoorFace::East as i8,
-            DoorFace::Bottom as i8,
-            DoorFace::West as i8,
-        ]
-    }
-
     /// Direction from the room to the room behind the door.
     pub fn direction(&self) -> Direction {
         match self {
