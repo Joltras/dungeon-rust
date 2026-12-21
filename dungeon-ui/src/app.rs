@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use dungeon_generator::{Floor, Generator};
+use dungeon_generator::{Generator, random_seed};
 use eframe::egui::{
     self, Align, Button, CentralPanel, Context, DragValue, Id, Key, Layout, Modifiers, Panel,
     RichText, TextEdit, Theme, Ui, ViewportCommand,
@@ -24,19 +24,6 @@ pub const TITLE: &str = "Floor Generator";
 /// Highest floor id that can be entered in the floor field
 pub const MAX_FLOOR_ID: u32 = 99;
 const NEXT_SEED_ID: &str = "next_seed";
-
-/// Creates a random seed of 32 hex characters, like `secrets.token_hex(16)` in Python.
-pub fn random_seed() -> String {
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).expect("the operating system provides random numbers");
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
-fn generate_floor(seed: &str, floor_id: u32) -> Floor {
-    let mut generator = Generator::new(seed, floor_id);
-    generator.generate();
-    generator.into_floor()
-}
 
 /// Something the user wants to do, from a shortcut, the menu or a button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,7 +116,7 @@ impl DungeonApp {
     ) -> Self {
         egui_extras::install_image_loaders(ctx);
         let first = Entry::generated(
-            generate_floor(seed, floor_id),
+            Generator::new(seed, floor_id).generate().clone(),
             output_folder.join(default_file_name()),
         );
         let app = Self {
@@ -172,7 +159,9 @@ impl DungeonApp {
     fn apply(&mut self, action: Action, ctx: &Context, window: &eframe::Frame, now: f64) {
         match action {
             Action::Generate => {
-                let floor = generate_floor(&self.next_seed, self.next_floor_id);
+                let floor = Generator::new(&self.next_seed, self.next_floor_id)
+                    .generate()
+                    .clone();
                 self.reveal = Some(Reveal::new(&floor, now));
                 let file = self.output_folder.join(default_file_name());
                 self.history.push(Entry::generated(floor, file));
@@ -588,7 +577,7 @@ mod tests {
         assert_eq!(app.history.len(), 1);
         assert_eq!(
             app.history.current().floor.rooms(),
-            generate_floor("abc", 2).rooms()
+            Generator::new("abc", 2).generate().rooms()
         );
         assert!(app.reveal.is_none());
         assert_eq!(app.next_seed.len(), 32);
@@ -742,7 +731,7 @@ mod tests {
     fn opens_a_floor_file() {
         let (mut harness, files) = harness();
         let path = files.path("my-floor.json");
-        let floor = generate_floor("opened", 5);
+        let floor = Generator::new("opened", 5).generate().clone();
         write_floor(&floor, &path).unwrap();
 
         files.will_open(path.clone());

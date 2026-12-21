@@ -16,19 +16,12 @@ use axum::http::StatusCode;
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use dungeon_generator::Generator;
 use dungeon_generator::utils::constants::{DEFAULT_FLOOR_NAME, JSON_SUFFIX};
+use dungeon_generator::{Generator, random_seed};
 use serde_json::{Value, json};
 use tower::Layer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::normalize_path::{NormalizePath, NormalizePathLayer};
-
-/// Creates a random seed of 32 hex characters, like `secrets.token_hex(16)` in Python.
-fn random_seed() -> String {
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).expect("the operating system provides random numbers");
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
 
 /// The API with all endpoints. A trailing slash is ignored, like FastAPI does
 /// by redirecting to the path without it.

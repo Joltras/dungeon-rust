@@ -9,6 +9,6 @@ pub mod room_description;
 pub mod utils;
 
 pub use floor::Floor;
-pub use generator::Generator;
+pub use generator::{Generator, random_seed};
 pub use room::Room;
 pub use utils::room_type::RoomType;

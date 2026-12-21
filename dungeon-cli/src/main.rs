@@ -8,10 +8,10 @@ use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
-use dungeon_generator::Generator;
 use dungeon_generator::utils::constants::{
     DEFAULT_FLOOR_DIRECTORY, DEFAULT_FLOOR_NAME, JSON_SUFFIX,
 };
+use dungeon_generator::{Generator, random_seed};
 
 #[derive(Parser, Debug)]
 #[command(about = "Creates a dungeon floor and saves it to a json file.")]
@@ -44,13 +44,6 @@ fn parse_floor_id(value: &str) -> Result<u32, String> {
         return Err("the floor id must be 0 or greater".to_owned());
     }
     u32::try_from(floor_id).map_err(|_| format!("the floor id must be at most {}", u32::MAX))
-}
-
-/// Creates a random seed of 32 hex characters, like `secrets.token_hex(16)` in Python.
-fn random_seed() -> String {
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).expect("the operating system provides random numbers");
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// File name with a number based on the current time, e.g. `floor123456.json`.
@@ -143,14 +136,6 @@ mod tests {
         );
         let error = parse(&["-f", "abc"]).unwrap_err().to_string();
         assert!(error.contains("abc is not a valid number"), "{error}");
-    }
-
-    #[test]
-    fn random_seeds_are_hex_and_differ() {
-        let seed = random_seed();
-        assert_eq!(seed.len(), 32);
-        assert!(seed.chars().all(|c| c.is_ascii_hexdigit()));
-        assert_ne!(seed, random_seed());
     }
 
     #[test]
