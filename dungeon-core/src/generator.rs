@@ -20,7 +20,7 @@ use crate::utils::position::{is_next_to, neighbour, squared_distance};
 use crate::utils::python_random::PyRandom;
 use crate::utils::room_type::RoomType;
 
-/// Creates a random seed of 32 hex characters, like `secrets.token_hex(16)` in Python.
+/// Creates a random seed of 32 hex characters.
 pub fn random_seed() -> String {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).expect("the operating system provides random numbers");
@@ -102,7 +102,6 @@ impl Generator {
         self.floor
     }
 
-    /// Generates the rooms for the floor.
     /// Like in "The Binding of Isaac", a floor is generated again if it does not
     /// reach the room amount or has not enough dead ends for the special rooms.
     /// Dead ends directly next to the start room do not count,
@@ -144,7 +143,8 @@ impl Generator {
 
     /// Adds the cell to the queue and the floor grid if a room can and should be placed.
     fn add_new_room(&mut self, cell: Position, queue: &mut VecDeque<Position>) -> bool {
-        // The random number is only drawn if the cell is free, like in Python
+        // The random number is only drawn for a free cell, otherwise the numbers
+        // would differ from the Python generator and so would the floors
         if self.floor.is_within_border(cell)
             && !self.floor.contains_room(cell)
             && self.floor.count_neighbours(cell) <= 1
@@ -228,7 +228,7 @@ impl Generator {
             .map(|(position, cell)| (*cell, position as i64))
             .collect();
         let steps = self.steps_from(START_ROOM_POSITION);
-        // The sort is stable like the one in Python
+        // The sort has to be stable like the one in Python to get the same floors
         dead_ends.sort_by_key(|&index| {
             let cell = rooms[index].position();
             (
@@ -393,7 +393,7 @@ impl Generator {
     /// Places the super secret room as close as possible to the boss room, but not
     /// next to it and next to exactly one room.
     fn place_super_secret_room(&mut self) {
-        // Python fails here without a boss room, which no generated floor reaches
+        // Every generated floor has a boss room
         let Some(boss) = self.floor.get_boss_room().map(|room| room.position()) else {
             return;
         };
@@ -444,7 +444,6 @@ impl Generator {
         }
     }
 
-    /// Checks if the secret room can be placed in the cell.
     fn fits_secret_room(
         &self,
         cell: Position,
@@ -466,12 +465,10 @@ impl Generator {
             })
     }
 
-    /// Creates the json file content of the generated floor.
     pub fn to_json(&self) -> String {
         self.floor.to_json()
     }
 
-    /// Writes the generated floor to the file.
     pub fn save(&self, path: impl AsRef<Path>) -> io::Result<()> {
         std::fs::write(path, self.to_json())
     }

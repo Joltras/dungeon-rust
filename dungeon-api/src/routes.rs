@@ -41,7 +41,6 @@ pub fn app() -> NormalizePath<Router> {
     NormalizePathLayer::trim_trailing_slash().layer(router)
 }
 
-/// JSON response with the status code.
 fn json_response(status: StatusCode, body: Value) -> Response {
     (
         status,

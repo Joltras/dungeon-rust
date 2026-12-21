@@ -1,5 +1,4 @@
-//! Web API that generates dungeon floors, a port of the FastAPI controller
-//! of the Python generator.
+//! Web API that generates dungeon floors.
 
 mod routes;
 
@@ -23,7 +22,6 @@ struct Args {
     #[arg(long, default_value = "127.0.0.1")]
     host: IpAddr,
 
-    /// Port to listen on
     #[arg(short, long, default_value_t = 8000)]
     port: u16,
 }

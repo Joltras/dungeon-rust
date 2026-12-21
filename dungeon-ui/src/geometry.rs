@@ -1,18 +1,16 @@
 //! Positions and sizes of the drawn floor, independent of egui's painting.
 //!
 //! Everything is computed in canvas coordinates, where a cell is
-//! `ROOM_WIDTH × ROOM_HEIGHT` like in the Python UI. [`View`] maps them to the screen.
+//! `ROOM_WIDTH × ROOM_HEIGHT`. [`View`] maps them to the screen.
 
 use dungeon_generator::utils::Position;
 use dungeon_generator::utils::constants::{ROOM_HEIGHT, ROOM_WIDTH};
 use dungeon_generator::utils::door_face::DoorFace;
 use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
 
-/// Size of a cell of the floor
 pub const CELL: Vec2 = vec2(ROOM_WIDTH as f32, ROOM_HEIGHT as f32);
 /// Space between the border of a cell and the room drawn in it
 pub const ROOM_PADDING: Vec2 = vec2(10.0, 8.0);
-/// Radius of the rounded room corners
 pub const CORNER_RADIUS: f32 = 8.0;
 /// Width of the door connectors between two rooms
 pub const DOOR_WIDTH: f32 = 14.0;
@@ -23,7 +21,6 @@ pub fn canvas_size(width: i32, height: i32) -> Vec2 {
     vec2(width as f32 * CELL.x, height as f32 * CELL.y)
 }
 
-/// Rectangle of the cell at the position.
 pub fn cell_rect((x, y): Position) -> Rect {
     Rect::from_min_size(pos2(x as f32 * CELL.x, y as f32 * CELL.y), CELL)
 }

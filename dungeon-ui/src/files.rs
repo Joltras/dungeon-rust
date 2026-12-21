@@ -21,7 +21,6 @@ pub fn with_json_suffix(path: PathBuf) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// File name for texts shown to the user.
 pub fn display_name(path: &Path) -> String {
     path.file_name().map_or_else(
         || path.display().to_string(),

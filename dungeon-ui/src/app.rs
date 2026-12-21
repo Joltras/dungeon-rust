@@ -1,4 +1,4 @@
-//! The window of the floor generator, like the `TkinterGenerator` of the Python UI.
+//! The window of the floor generator.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

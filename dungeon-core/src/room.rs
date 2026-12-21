@@ -7,9 +7,8 @@ use crate::utils::room_type::RoomType;
 
 /// A room on a floor, represented by its position, type and doors.
 ///
-/// A teleport room has the id of the room it is connected to. Python models it as
-/// the subclass `TeleportRoom`; here it is a room with `connected_room_id` set.
-/// The field order and names match the json format of the Python generator.
+/// A teleport room is a room with `connected_room_id` set to the room it leads to.
+/// The field order and names match the json files of the Python generator.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Room {
     #[serde(rename = "_doors")]
@@ -31,7 +30,6 @@ pub struct Room {
 }
 
 impl Room {
-    /// Creates a new room without doors.
     pub fn new(x: i32, y: i32, id: u32, room_type: RoomType) -> Self {
         Self {
             doors: Vec::new(),

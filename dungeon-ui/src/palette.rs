@@ -1,9 +1,8 @@
-//! Colors of the light and dark theme, the same as in the Python UI.
+//! Colors of the light and dark theme.
 
 use dungeon_generator::RoomType;
 use eframe::egui::{Color32, Visuals};
 
-/// Colors of one theme.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
     pub window: Color32,

@@ -19,7 +19,7 @@ pub fn squared_distance(first: Position, second: Position) -> i32 {
     delta_x * delta_x + delta_y * delta_y
 }
 
-/// Returns if the two positions are directly next to each other.
+/// True if the positions share a side, diagonal cells are not next to each other.
 pub fn is_next_to(first: Position, second: Position) -> bool {
     (first.0 - second.0).abs() + (first.1 - second.1).abs() == 1
 }

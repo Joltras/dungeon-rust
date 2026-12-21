@@ -1,5 +1,4 @@
-//! Command line tool for the dungeon generator.
-//! Creates a floor and saves it to a json file, like `main.py` of the Python generator.
+//! Command line tool that creates a floor and saves it to a json file.
 
 use std::fs;
 use std::io;
@@ -35,7 +34,7 @@ struct Args {
     floor: u32,
 }
 
-/// Parses a floor id with the messages of the Python version.
+/// Parses a floor id, negative numbers get their own message.
 fn parse_floor_id(value: &str) -> Result<u32, String> {
     let floor_id: i64 = value
         .parse()
