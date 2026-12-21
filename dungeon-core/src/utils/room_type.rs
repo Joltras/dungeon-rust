@@ -32,22 +32,6 @@ impl RoomType {
         RoomType::SuperSecret,
     ];
 
-    pub const VALUES: [i8; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-
-    pub fn name(&self) -> &'static str {
-        match self {
-            RoomType::Normal => "Normal",
-            RoomType::DeadEnd => "DeadEnd",
-            RoomType::Item => "Item",
-            RoomType::Shop => "Shop",
-            RoomType::Start => "Start",
-            RoomType::Teleport => "Teleport",
-            RoomType::Boss => "Boss",
-            RoomType::Secret => "Secret",
-            RoomType::SuperSecret => "SuperSecret",
-        }
-    }
-
     /// Name for texts shown to the user, e.g. "Dead End".
     pub fn display_name(&self) -> &'static str {
         match self {
@@ -61,24 +45,6 @@ impl RoomType {
             RoomType::Secret => "Secret Room",
             RoomType::SuperSecret => "Super Secret Room",
         }
-    }
-
-    /// Returns true for the rooms placed on random dead ends (item and shop room).
-    pub fn is_special_room(&self) -> bool {
-        Self::SPECIAL_ROOMS.contains(self)
-    }
-
-    /// Returns true for rooms with a special function:
-    /// item, shop, boss, secret and super secret room.
-    pub fn is_special(&self) -> bool {
-        matches!(
-            self,
-            RoomType::Item
-                | RoomType::Shop
-                | RoomType::Boss
-                | RoomType::Secret
-                | RoomType::SuperSecret
-        )
     }
 }
 
