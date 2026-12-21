@@ -361,7 +361,8 @@ impl DungeonApp {
                 .on_hover_text("Position in the history of generated floors");
             if let Some(notice) = &self.notice {
                 ui.add_space(10.0);
-                ui.label(RichText::new(&notice.text).strong());
+                let text = format!("✔ {}", notice.text);
+                ui.label(RichText::new(text).strong().color(self.palette().success));
             }
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -848,7 +849,7 @@ mod tests {
         let (mut harness, _) = harness();
         shortcut(&mut harness, Modifiers::COMMAND, Key::S);
         assert!(notice(&harness).is_some());
-        harness.get_by_label("Saved floor.json");
+        harness.get_by_label("✔ Saved floor.json");
         // Each step advances the time by a quarter second
         for _ in 0..(NOTICE_SECONDS * 4.0) as usize + 1 {
             harness.step();
