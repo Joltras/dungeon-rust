@@ -6,8 +6,8 @@ use crate::room::Room;
 use crate::utils::Position;
 use crate::utils::direction::Direction;
 use crate::utils::door_face::DoorFace;
+use crate::utils::position::neighbour;
 use crate::utils::room_type::RoomType;
-use crate::utils::util_functions::add_direction_to_coordinates;
 
 /// Name written to `_generated_by` in the json files.
 const GENERATED_BY: &str = "rust";
@@ -127,7 +127,7 @@ impl Floor {
 
     /// Creates a room next to the room with the given index.
     pub fn add_room_next_to(&mut self, index: usize, direction: Direction, room_type: RoomType) {
-        let (x, y) = add_direction_to_coordinates(direction, self.rooms[index].position());
+        let (x, y) = neighbour(self.rooms[index].position(), direction);
         self.add_room(x, y, room_type);
     }
 
@@ -173,9 +173,7 @@ impl Floor {
     pub fn count_neighbours(&self, position: Position) -> usize {
         Direction::MAIN_DIRECTIONS
             .into_iter()
-            .filter(|direction| {
-                self.contains_room(add_direction_to_coordinates(*direction, position))
-            })
+            .filter(|direction| self.contains_room(neighbour(position, *direction)))
             .count()
     }
 
@@ -208,7 +206,7 @@ impl Floor {
     /// Returns if a room above, below, left or right of the cell is a boss room.
     pub fn has_boss_room_as_neighbour(&self, position: Position) -> bool {
         Direction::MAIN_DIRECTIONS.into_iter().any(|direction| {
-            let neighbour = add_direction_to_coordinates(direction, position);
+            let neighbour = neighbour(position, direction);
             self.contains_room(neighbour)
                 && self
                     .get_room(neighbour)
@@ -271,12 +269,7 @@ impl Floor {
         let mut connected: Vec<&Room> = room
             .doors()
             .iter()
-            .filter_map(|door| {
-                self.get_room(add_direction_to_coordinates(
-                    door.direction(),
-                    room.position(),
-                ))
-            })
+            .filter_map(|door| self.get_room(neighbour(room.position(), door.direction())))
             .collect();
         if let Some(target) = room
             .connected_room_id()

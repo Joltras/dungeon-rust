@@ -11,15 +11,14 @@ use crate::floor::Floor;
 use crate::utils::Position;
 use crate::utils::constants::{
     BIG_BOSS_ROOM_CHANCE, BOSS_ROOM_CANDIDATES, FLOOR_HEIGHT, FLOOR_WIDTH, LONG_BOSS_ROOM_CHANCE,
-    MAX_GENERATION_ATTEMPTS, MAX_START_ROOM_RESEEDS, REQUIRED_DEAD_ENDS, SECRET_ROOM_ATTEMPTS,
-    SECRET_ROOM_MIN_NEIGHBOURS, START_ROOM_POSITION, START_ROOM_RESEED_MIN_ROOMS,
+    MAX_GENERATION_ATTEMPTS, MAX_ROOMS, MAX_START_ROOM_RESEEDS, REQUIRED_DEAD_ENDS,
+    SECRET_ROOM_ATTEMPTS, SECRET_ROOM_MIN_NEIGHBOURS, START_ROOM_POSITION,
+    START_ROOM_RESEED_MIN_ROOMS,
 };
 use crate::utils::direction::Direction;
+use crate::utils::position::{is_next_to, neighbour, squared_distance};
 use crate::utils::python_random::PyRandom;
 use crate::utils::room_type::RoomType;
-use crate::utils::util_functions::{
-    add_direction_to_coordinates, calculate_distance, calculate_room_amount, is_next_to, place_room,
-};
 
 /// Creates a random seed of 32 hex characters, like `secrets.token_hex(16)` in Python.
 pub fn random_seed() -> String {
@@ -45,9 +44,32 @@ const BIG_BOSS_ROOM_DIRECTIONS: [[Direction; 3]; 4] = [
     [Direction::Left, Direction::Down, Direction::DownLeft],
 ];
 
+/// Number of rooms the floor plan gets,
+/// without the boss extension, secret and teleport rooms.
+fn room_amount(floor_id: u32, random: &mut PyRandom) -> i32 {
+    // Formula of "The Binding of Isaac": random(2) + 5 + level * 2.6,
+    // where the first floor is level 1. Integers avoid rounding errors.
+    let level = i64::from(floor_id) + 1;
+    let amount = i64::from(random.randint(0, 1)) + 5 + level * 26 / 10;
+    amount.min(i64::from(MAX_ROOMS)) as i32
+}
+
+/// Rolls if a room is placed in a free cell, about half of the time.
+fn should_place_room(random: &mut PyRandom) -> bool {
+    random.randint(1, 50) >= 25
+}
+
+/// Result of placing the normal rooms of a floor.
+struct FloorPlan {
+    /// True if the room amount for the floor was reached
+    complete: bool,
+    /// Dead ends in the order they were found
+    end_cells: Vec<Position>,
+}
+
 /// Generates floors for a seed and a floor id.
 pub struct Generator {
-    stage_id: u32,
+    floor_id: u32,
     seed: String,
     floor: Floor,
     random: PyRandom,
@@ -55,11 +77,11 @@ pub struct Generator {
 
 impl Generator {
     /// Creates a generator. The floor is empty until [`Generator::generate`] is called.
-    pub fn new(seed: impl Into<String>, stage_id: u32) -> Self {
+    pub fn new(seed: impl Into<String>, floor_id: u32) -> Self {
         let seed = seed.into();
         Self {
-            stage_id,
-            random: Self::seeded_random(&seed, stage_id),
+            floor_id,
+            random: Self::seeded_random(&seed, floor_id),
             floor: Floor::new(FLOOR_HEIGHT, FLOOR_WIDTH, seed.clone()),
             seed,
         }
@@ -67,8 +89,8 @@ impl Generator {
 
     /// Seeds the random numbers with the seed and the floor id,
     /// so the same seed produces different floors for different floor ids.
-    fn seeded_random(seed: &str, stage_id: u32) -> PyRandom {
-        PyRandom::from_seed(&format!("{seed}/{stage_id}"))
+    fn seeded_random(seed: &str, floor_id: u32) -> PyRandom {
+        PyRandom::from_seed(&format!("{seed}/{floor_id}"))
     }
 
     /// The last generated floor.
@@ -89,9 +111,10 @@ impl Generator {
         let mut dead_ends = Vec::new();
         for attempt in 0..MAX_GENERATION_ATTEMPTS {
             let last_attempt = attempt == MAX_GENERATION_ATTEMPTS - 1;
-            let (start, complete, end_cells) = self.place_rooms();
+            let plan = self.place_rooms();
+            let start = START_ROOM_POSITION;
             let marked = self.mark_dead_ends();
-            dead_ends = self.order_like(marked, &end_cells);
+            dead_ends = self.sort_dead_ends(marked, &plan.end_cells);
             let rooms = self.floor.rooms();
             let usable = dead_ends
                 .iter()
@@ -101,7 +124,7 @@ impl Generator {
                 .last()
                 .is_some_and(|&index| is_next_to(rooms[index].position(), start));
             if last_attempt
-                || (complete && usable >= REQUIRED_DEAD_ENDS as usize && !boss_next_to_start)
+                || (plan.complete && usable >= REQUIRED_DEAD_ENDS as usize && !boss_next_to_start)
             {
                 break;
             }
@@ -116,7 +139,7 @@ impl Generator {
 
     fn create_floor(&mut self) {
         self.floor = Floor::new(FLOOR_HEIGHT, FLOOR_WIDTH, self.seed.clone());
-        self.floor.set_floor_id(Some(self.stage_id));
+        self.floor.set_floor_id(Some(self.floor_id));
     }
 
     /// Adds the cell to the queue and the floor grid if a room can and should be placed.
@@ -125,7 +148,7 @@ impl Generator {
         if self.floor.is_within_border(cell)
             && !self.floor.contains_room(cell)
             && self.floor.count_neighbours(cell) <= 1
-            && place_room(&mut self.random)
+            && should_place_room(&mut self.random)
         {
             queue.push_back(cell);
             self.floor.add_to_floor_grid(cell);
@@ -135,11 +158,9 @@ impl Generator {
     }
 
     /// Creates a new floor and places the start room and the normal rooms.
-    /// Returns the start room position, if the room amount for the floor has been
-    /// reached and the dead ends in the order they were found.
-    fn place_rooms(&mut self) -> (Position, bool, Vec<Position>) {
+    fn place_rooms(&mut self) -> FloorPlan {
         self.create_floor();
-        let number_of_rooms = calculate_room_amount(self.stage_id, &mut self.random);
+        let number_of_rooms = room_amount(self.floor_id, &mut self.random);
 
         // Like in "The Binding of Isaac" the start room is always cell 35
         let start = START_ROOM_POSITION;
@@ -159,7 +180,7 @@ impl Generator {
                 if current_rooms >= number_of_rooms {
                     break;
                 }
-                if self.add_new_room(add_direction_to_coordinates(direction, cell), &mut queue) {
+                if self.add_new_room(neighbour(cell, direction), &mut queue) {
                     current_rooms += 1;
                     added_rooms += 1;
                 }
@@ -189,14 +210,17 @@ impl Generator {
         while let Some((x, y)) = cells.pop() {
             self.floor.add_room(x, y, RoomType::Normal);
         }
-        (start, current_rooms >= number_of_rooms, end_cells)
+        FloorPlan {
+            complete: current_rooms >= number_of_rooms,
+            end_cells,
+        }
     }
 
     /// Sorts the indices of the dead ends by their number of steps from the start
     /// room and then by the order their cells were found, like the end room list
     /// of "The Binding of Isaac". Sorting by steps keeps the farthest dead end last
     /// even when big floors grew again from the start.
-    fn order_like(&self, mut dead_ends: Vec<usize>, end_cells: &[Position]) -> Vec<usize> {
+    fn sort_dead_ends(&self, mut dead_ends: Vec<usize>, end_cells: &[Position]) -> Vec<usize> {
         let rooms = self.floor.rooms();
         let order: HashMap<Position, i64> = end_cells
             .iter()
@@ -222,7 +246,7 @@ impl Generator {
         while let Some(cell) = queue.pop_front() {
             let next_steps = steps[&cell] + 1;
             for direction in Direction::MAIN_DIRECTIONS {
-                let neighbour = add_direction_to_coordinates(direction, cell);
+                let neighbour = neighbour(cell, direction);
                 if !steps.contains_key(&neighbour) && self.floor.contains_room(neighbour) {
                     steps.insert(neighbour, next_steps);
                     queue.push_back(neighbour);
@@ -289,7 +313,7 @@ impl Generator {
         Direction::MAIN_DIRECTIONS
             .into_iter()
             .filter(|&direction| {
-                let cell = add_direction_to_coordinates(direction, position);
+                let cell = neighbour(position, direction);
                 self.floor.is_within_border(cell)
                     && !self.floor.contains_room(cell)
                     && self.floor.count_neighbours(cell) == 1
@@ -301,7 +325,7 @@ impl Generator {
     fn place_big_boss_room(&mut self, locations: &[Direction], boss_index: usize) -> bool {
         let position = self.floor.rooms()[boss_index].position();
         for directions in BIG_BOSS_ROOM_DIRECTIONS {
-            let corner = add_direction_to_coordinates(directions[2], position);
+            let corner = neighbour(position, directions[2]);
             if locations.contains(&directions[0])
                 && locations.contains(&directions[1])
                 && self.floor.has_no_neighbours(corner)
@@ -376,13 +400,13 @@ impl Generator {
         let mut candidate: Option<(i32, Position)> = None;
         for room in self.floor.rooms() {
             for direction in Direction::MAIN_DIRECTIONS {
-                let neighbour = add_direction_to_coordinates(direction, room.position());
+                let neighbour = neighbour(room.position(), direction);
                 if self.floor.is_within_border(neighbour)
                     && !self.floor.contains_room(neighbour)
                     && !self.floor.has_boss_room_as_neighbour(neighbour)
                     && self.floor.count_neighbours(neighbour) == 1
                 {
-                    let distance = calculate_distance(boss, neighbour);
+                    let distance = squared_distance(boss, neighbour);
                     if candidate.is_none_or(|(best, _)| distance < best) {
                         candidate = Some((distance, neighbour));
                     }
@@ -437,7 +461,7 @@ impl Generator {
         !avoid_end_rooms
             || Direction::MAIN_DIRECTIONS.into_iter().all(|direction| {
                 floor
-                    .get_room(add_direction_to_coordinates(direction, cell))
+                    .get_room(neighbour(cell, direction))
                     .is_none_or(|room| !END_ROOM_TYPES.contains(&room.room_type()))
             })
     }
@@ -457,8 +481,8 @@ impl Generator {
 mod tests {
     use super::*;
 
-    fn generate(seed: &str, stage_id: u32) -> Floor {
-        let mut generator = Generator::new(seed, stage_id);
+    fn generate(seed: &str, floor_id: u32) -> Floor {
+        let mut generator = Generator::new(seed, floor_id);
         generator.generate();
         generator.into_floor()
     }
@@ -473,14 +497,14 @@ mod tests {
 
     #[test]
     fn floor_has_all_room_types() {
-        for stage_id in 0..6 {
-            let floor = generate("abc", stage_id);
+        for floor_id in 0..6 {
+            let floor = generate("abc", floor_id);
             assert_eq!(count(&floor, RoomType::Start), 1);
             assert!(count(&floor, RoomType::Boss) >= 1);
             assert_eq!(count(&floor, RoomType::Item), 1);
             assert_eq!(count(&floor, RoomType::Shop), 1);
             assert_eq!(count(&floor, RoomType::Secret), 1);
-            assert_eq!(floor.floor_id(), Some(stage_id));
+            assert_eq!(floor.floor_id(), Some(floor_id));
         }
     }
 
