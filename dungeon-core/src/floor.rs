@@ -54,7 +54,7 @@ struct FloorData {
 }
 
 impl Floor {
-    /// Creates an empty floor with the given size.
+    /// Creates an empty floor. Note that the height comes first.
     pub fn new(height: i32, width: i32, seed: impl Into<String>) -> Self {
         Self {
             rooms: Vec::new(),
@@ -125,7 +125,6 @@ impl Floor {
         self.next_room_id += 1;
     }
 
-    /// Creates a room next to the room with the given index.
     pub fn add_room_next_to(&mut self, index: usize, direction: Direction, room_type: RoomType) {
         let (x, y) = neighbour(self.rooms[index].position(), direction);
         self.add_room(x, y, room_type);
@@ -140,19 +139,18 @@ impl Floor {
         self.next_room_id += 1;
     }
 
-    /// Returns if the cell contains a room. Cells outside the floor contain no room.
+    /// Cells outside the floor contain no room.
     pub fn contains_room(&self, (x, y): Position) -> bool {
         self.is_within_border((x, y)) && self.grid[y as usize][x as usize]
     }
 
-    /// Returns if the position is a cell of the floor.
     pub fn is_within_border(&self, (x, y): Position) -> bool {
         (0..self.width).contains(&x) && (0..self.height).contains(&y)
     }
 
     /// Adds the doors to all rooms, for every neighbouring cell with a room.
     pub fn add_doors_to_rooms(&mut self) {
-        // The order of the doors is the one of the Python generator
+        // The Python generator adds the doors in this order, the json files keep it
         const DOORS: [(DoorFace, Position); 4] = [
             (DoorFace::East, (1, 0)),
             (DoorFace::West, (-1, 0)),
@@ -169,7 +167,7 @@ impl Floor {
         }
     }
 
-    /// Counts the rooms directly above, below, left and right of the cell.
+    /// Counts the rooms above, below, left and right of the cell, not diagonally.
     pub fn count_neighbours(&self, position: Position) -> usize {
         Direction::MAIN_DIRECTIONS
             .into_iter()
@@ -177,7 +175,6 @@ impl Floor {
             .count()
     }
 
-    /// Returns if the cell has exactly one neighbour.
     pub fn is_dead_end(&self, position: Position) -> bool {
         self.count_neighbours(position) == 1
     }
@@ -186,24 +183,22 @@ impl Floor {
         self.count_neighbours(position) == 0
     }
 
-    /// Returns the first room at the position.
+    /// First room at the position.
     pub fn get_room(&self, position: Position) -> Option<&Room> {
         self.rooms.iter().find(|room| room.position() == position)
     }
 
-    /// Returns the room with the id.
     pub fn get_room_by_id(&self, id: u32) -> Option<&Room> {
         self.rooms.iter().find(|room| room.id() == id)
     }
 
-    /// Returns the first boss room cell.
+    /// First cell of the boss room, which can span up to four cells.
     pub fn get_boss_room(&self) -> Option<&Room> {
         self.rooms
             .iter()
             .find(|room| room.room_type() == RoomType::Boss)
     }
 
-    /// Returns if a room above, below, left or right of the cell is a boss room.
     pub fn has_boss_room_as_neighbour(&self, position: Position) -> bool {
         Direction::MAIN_DIRECTIONS.into_iter().any(|direction| {
             let neighbour = neighbour(position, direction);
@@ -280,7 +275,6 @@ impl Floor {
         connected
     }
 
-    /// Counts the rooms of every type.
     pub fn count_room_types(&self) -> HashMap<RoomType, usize> {
         let mut counts = HashMap::new();
         for room in &self.rooms {

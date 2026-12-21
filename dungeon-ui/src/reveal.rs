@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use dungeon_generator::Floor;
 
-/// Time between two rings of rooms in seconds, like the 500 ms of the Python UI.
+/// Time between two rings of rooms in seconds.
 pub const STEP_SECONDS: f64 = 0.5;
 
 /// Reveals the rooms of a floor ring by ring. After the last ring,

@@ -1,5 +1,4 @@
-//! Window that draws generated dungeon floors, a port of the Tkinter UI of the
-//! Python generator.
+//! Desktop app that draws generated dungeon floors.
 
 mod app;
 mod dialog;

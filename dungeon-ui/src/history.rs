@@ -1,4 +1,4 @@
-//! History of the shown floors, like the `FloorManager` of the Python UI.
+//! History of the shown floors.
 
 use std::path::PathBuf;
 

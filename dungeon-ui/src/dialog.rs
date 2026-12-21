@@ -1,4 +1,4 @@
-//! Modal dialogs in the style of the application, like `dialog.py` of the Python UI.
+//! Modal dialogs in the style of the application.
 
 use dungeon_generator::RoomType;
 use eframe::egui::{
